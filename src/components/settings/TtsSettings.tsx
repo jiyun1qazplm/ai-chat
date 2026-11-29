@@ -76,12 +76,16 @@ export const ExternalTtsFields = () => {
   const [voice, setVoice] = useState(saved.ttsExternalVoice)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [probe, setProbe] = useState<TtsProbeResult | null>(null)
 
+  /*
+   * 所有 hooks 必须在条件返回之前调用。
+   * 之前把 useState(probe) 写在 return null 之后，切换引擎时
+   * hook 数量变化会让 React 抛错，表现为闪退。
+   */
   if (saved.ttsEngine !== 'external') {
     return null
   }
-
-  const [probe, setProbe] = useState<TtsProbeResult | null>(null)
 
   /** 试听：先保存配置，再真实播放一次，同时记录诊断结果 */
   const submit = async () => {
