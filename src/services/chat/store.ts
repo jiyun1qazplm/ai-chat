@@ -1392,19 +1392,28 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           titleRequests.delete(controller)
           const questionText = prepared.question.content
           const answerText = getReplyText(reply)
-          void generateTitle(questionText, answerText, controller.signal).then((generated) => {
-            // 用户在生成期间手动改过标题就不覆盖
-            const current = getSession(sessionId)?.title
-            if (current) {
-              return
-            }
-            const title = generated || localTitle(questionText)
-            if (!title) {
-              return
-            }
-            updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
-            persist(sessionId)
-          })
+          /*
+           * 用独立的 AbortController：标题请求是后台附加动作，
+           * 不能跟着主对话一起被取消（用户发下一条或切会话就会 abort 主 controller）。
+           */
+          const titleController = new AbortController()
+          const timer = setTimeout(() => titleController.abort(), 20000)
+          void generateTitle(questionText, answerText, titleController.signal)
+            .then((generated) => {
+              // 用户在生成期间手动改过标题就不覆盖
+              if (getSession(sessionId)?.title) {
+                return
+              }
+              const title = generated || localTitle(questionText)
+              if (!title) {
+                return
+              }
+              updateSession(sessionId, (session) =>
+                session.title ? session : { ...session, title }
+              )
+              persist(sessionId)
+            })
+            .finally(() => clearTimeout(timer))
         }
         break
       } catch (error) {
