@@ -45,13 +45,12 @@ import {
   GeminiFields,
   OpenAIEndpointFields,
   ProviderField,
-  TavilyField,
-  TavilyOptions,
 } from './ProviderSettings.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import { ExternalTtsFields, TtsEngineSetting } from './TtsSettings.js'
 import { BackgroundSetting } from './BackgroundSetting.js'
 import { MemorySettings } from './MemorySettings.js'
+import { SearchSettings } from './SearchSettings.js'
 import styles from './Settings.module.css'
 
 /**
@@ -140,12 +139,9 @@ const SettingsContent = () => {
           ) : (
             <>
               <ProviderField />
+              <SearchSettings />
               {provider === 'openai' ? (
-                <>
-                  <OpenAIEndpointFields />
-                  <TavilyField />
-                  <TavilyOptions />
-                </>
+                <OpenAIEndpointFields />
               ) : provider === 'gemini' ? (
                 <GeminiFields />
               ) : provider === 'claude' ? (
