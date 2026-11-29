@@ -66,71 +66,71 @@ export const MemoryPromptSettings = () => {
       </button>
 
       {!expanded ? null : (
-      <>
-      <div className={styles.header}>
-        <div className={styles.label}>{t('memoryPrompt')}</div>
-        <Select
-          ariaLabel={t('memoryPrompt')}
-          value={which}
-          options={[
-            { value: 'update' as const, label: t('memoryPromptUpdate') },
-            { value: 'consolidate' as const, label: t('memoryPromptConsolidate') },
-            { value: 'extract' as const, label: t('memoryPromptExtract') },
-          ]}
-          onChange={(value) => {
-            setWhich(value)
-            setEditing(false)
-          }}
-        />
-      </div>
-      <div className={styles.description}>
-        {saved.trim() ? t('memoryPromptCustom') : t('memoryPromptDefault')}
-      </div>
+        <>
+          <div className={styles.header}>
+            <div className={styles.label}>{t('memoryPrompt')}</div>
+            <Select
+              ariaLabel={t('memoryPrompt')}
+              value={which}
+              options={[
+                { value: 'update' as const, label: t('memoryPromptUpdate') },
+                { value: 'consolidate' as const, label: t('memoryPromptConsolidate') },
+                { value: 'extract' as const, label: t('memoryPromptExtract') },
+              ]}
+              onChange={(value) => {
+                setWhich(value)
+                setEditing(false)
+              }}
+            />
+          </div>
+          <div className={styles.description}>
+            {saved.trim() ? t('memoryPromptCustom') : t('memoryPromptDefault')}
+          </div>
 
-      {editing ? (
-        <>
-          <textarea
-            className={styles.promptInput}
-            rows={12}
-            value={draft}
-            spellCheck={false}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <div className={styles.itemActions}>
-            <Button size="s" variant="outlined" onClick={() => setEditing(false)}>
-              {t('cancel')}
-            </Button>
-            <Button size="s" variant="outlined" onClick={() => setDraft(DEFAULTS[which])}>
-              {t('memoryPromptRestoreDefault')}
-            </Button>
-            <Button size="s" onClick={save}>
-              {t('confirm')}
-            </Button>
-          </div>
+          {editing ? (
+            <>
+              <textarea
+                className={styles.promptInput}
+                rows={12}
+                value={draft}
+                spellCheck={false}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <div className={styles.itemActions}>
+                <Button size="s" variant="outlined" onClick={() => setEditing(false)}>
+                  {t('cancel')}
+                </Button>
+                <Button size="s" variant="outlined" onClick={() => setDraft(DEFAULTS[which])}>
+                  {t('memoryPromptRestoreDefault')}
+                </Button>
+                <Button size="s" onClick={save}>
+                  {t('confirm')}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <pre className={styles.promptPreview}>{effective}</pre>
+              <div className={styles.itemActions}>
+                <Button size="s" variant="outlined" onClick={startEdit}>
+                  {t('memoryPromptEdit')}
+                </Button>
+                {saved.trim() ? (
+                  <button
+                    type="button"
+                    className={styles.link}
+                    onClick={() => {
+                      setMemoryPrompt(which, '')
+                      showToast({ key: 'memoryPromptResetDone' })
+                    }}
+                  >
+                    {t('memoryPromptReset')}
+                  </button>
+                ) : null}
+              </div>
+            </>
+          )}
         </>
-      ) : (
-        <>
-          <pre className={styles.promptPreview}>{effective}</pre>
-          <div className={styles.itemActions}>
-            <Button size="s" variant="outlined" onClick={startEdit}>
-              {t('memoryPromptEdit')}
-            </Button>
-            {saved.trim() ? (
-              <button
-                type="button"
-                className={styles.link}
-                onClick={() => {
-                  setMemoryPrompt(which, '')
-                  showToast({ key: 'memoryPromptResetDone' })
-                }}
-              >
-                {t('memoryPromptReset')}
-              </button>
-            ) : null}
-          </div>
-        </>
-      )}
-      </>
       )}
     </div>
   )
