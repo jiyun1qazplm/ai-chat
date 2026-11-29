@@ -1398,7 +1398,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
            */
           const titleController = new AbortController()
           const timer = setTimeout(() => titleController.abort(), 20000)
-          void generateTitle(questionText, answerText, titleController.signal)
+          // 用本会话实际使用的模型，避免与默认模型不一致导致失败
+          const titleModel =
+            resolveModel(initial.model, useSettings.getState(), getSession(sessionId)?.model)
+          void generateTitle(questionText, answerText, titleController.signal, titleModel)
             .then((generated) => {
               // 用户在生成期间手动改过标题就不覆盖
               if (getSession(sessionId)?.title) {
