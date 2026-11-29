@@ -13,6 +13,7 @@ const TOOL_SETTING_KEYS = {
   calculator: 'toolCalculator',
   ask_user: 'toolAskUser',
   get_location: 'toolLocation',
+  web_search: 'toolWebSearch',
 } as const
 
 /** 按用户开关过滤：只保留已启用的工具定义 */
@@ -35,6 +36,21 @@ export type LocalToolDef = {
 }
 
 export const LOCAL_TOOL_DEFS: LocalToolDef[] = [
+  {
+    type: 'function',
+    function: {
+      name: 'web_search',
+      description:
+        '联网搜索获取实时信息。当问题涉及近期新闻、实时数据、你不确定或可能已变化的事实时调用。',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: '搜索关键词，尽量简洁' },
+        },
+        required: ['query'],
+      },
+    },
+  },
   {
     type: 'function',
     function: {
@@ -94,6 +110,8 @@ export const LOCAL_TOOL_DEFS: LocalToolDef[] = [
 export type LocalToolHandlers = {
   /** 向用户提问并等待回答 */
   askUser: (question: string, options: string[]) => Promise<string>
+  /** 联网搜索；未配置外部搜索时为 undefined */
+  search?: (query: string, signal: AbortSignal) => Promise<{ results: unknown[]; text: string }>
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -368,6 +386,22 @@ export const runLocalTool = async (
   signal: AbortSignal
 ): Promise<string> => {
   switch (name) {
+    case 'web_search': {
+      const query = String(args.query ?? '').trim()
+      if (!query) {
+        return '没有提供搜索关键词。'
+      }
+      const search = handlers.search
+      if (!search) {
+        return '当前没有配置联网搜索，无法检索。'
+      }
+      try {
+        const outcome = await search(query, signal)
+        return outcome.text
+      } catch (error) {
+        return `搜索失败：${error instanceof Error ? error.message : String(error)}`
+      }
+    }
     case 'get_current_time':
       return describeTime()
     case 'calculator': {
