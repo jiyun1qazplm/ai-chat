@@ -54,6 +54,14 @@ type Settings = {
   /** Tavily 联网搜索的 Key，兼容模式下打开搜索开关时使用 */
   tavilyApiKey: string | null
   /** 每次搜索最多返回多少条结果（1-20） */
+  /** 联网搜索用哪个服务：tavily / deepseek / none（跟随服务商自带搜索） */
+  searchProvider: 'tavily' | 'deepseek' | 'none'
+  /** DeepSeek 搜索的 Key；留空复用 DeepSeek 官方的 API Key */
+  deepseekSearchKey: string | null
+  /** DeepSeek 搜索返回条数 1-50 */
+  deepseekSearchCount: number
+  /** DeepSeek 搜索是否抓取网页正文 */
+  deepseekSearchContent: boolean
   tavilyMaxResults: number
   /** 搜索深度：basic 更快，advanced 更准但更慢更贵 */
   tavilySearchDepth: 'basic' | 'advanced'
@@ -84,6 +92,8 @@ type Settings = {
   toolCalculator: boolean
   toolAskUser: boolean
   toolLocation: boolean
+  /** 是否允许模型调用联网搜索工具 */
+  toolWebSearch: boolean
   /** 正文字号倍数，1 为默认 */
   fontScale: number
   /** 消息列表的疏密：紧凑 / 标准 / 宽松 */
@@ -134,6 +144,10 @@ const KEYS = {
   ttsFormat: 'chat-demo:tts-format',
   ttsSpeed: 'chat-demo:tts-speed',
   tavilyApiKey: 'chat-demo:tavily-api-key',
+  searchProvider: 'chat-demo:search-provider',
+  deepseekSearchKey: 'chat-demo:deepseek-search-key',
+  deepseekSearchCount: 'chat-demo:deepseek-search-count',
+  deepseekSearchContent: 'chat-demo:deepseek-search-content',
   tavilyMaxResults: 'chat-demo:tavily-max-results',
   tavilySearchDepth: 'chat-demo:tavily-search-depth',
   tavilyIncludeAnswer: 'chat-demo:tavily-include-answer',
@@ -149,6 +163,7 @@ const KEYS = {
   toolCalculator: 'chat-demo:tool-calculator',
   toolAskUser: 'chat-demo:tool-ask-user',
   toolLocation: 'chat-demo:tool-location',
+  toolWebSearch: 'chat-demo:tool-web-search',
   fontScale: 'chat-demo:font-scale',
   density: 'chat-demo:density',
   topBlur: 'chat-demo:top-blur',
@@ -273,6 +288,18 @@ const initialProvider = (): ApiProvider => {
 
 const initialOpenAIModel = (): string => read(KEYS.openaiModel)?.trim() || DEFAULT_OPENAI_MODEL
 
+/** 搜索服务商；默认 tavily（已有用户的行为不变） */
+const initialSearchProvider = (): Settings['searchProvider'] => {
+  const saved = read('chat-demo:search-provider')
+  return saved === 'deepseek' || saved === 'none' ? saved : 'tavily'
+}
+
+/** DeepSeek 搜索条数限制在 1-50，默认 10 */
+const initialDeepSeekCount = (): number => {
+  const value = Number(read('chat-demo:deepseek-search-count'))
+  return Number.isInteger(value) && value >= 1 && value <= 50 ? value : 10
+}
+
 /** 搜索结果条数限制在 1-20，Tavily 上限为 20 */
 const initialTavilyMaxResults = (): number => {
   const value = Number(read(KEYS.tavilyMaxResults))
@@ -385,6 +412,10 @@ export const useSettings = create<Settings>(() => ({
   ttsFormat: initialTtsFormat(),
   ttsSpeed: initialTtsSpeed(),
   tavilyApiKey: read(KEYS.tavilyApiKey),
+  searchProvider: initialSearchProvider(),
+  deepseekSearchKey: read('chat-demo:deepseek-search-key'),
+  deepseekSearchCount: initialDeepSeekCount(),
+  deepseekSearchContent: read('chat-demo:deepseek-search-content') === 'true',
   tavilyMaxResults: initialTavilyMaxResults(),
   tavilySearchDepth: read(KEYS.tavilySearchDepth) === 'advanced' ? 'advanced' : 'basic',
   tavilyIncludeAnswer: read(KEYS.tavilyIncludeAnswer) === 'true',
@@ -401,6 +432,7 @@ export const useSettings = create<Settings>(() => ({
   toolCalculator: read(KEYS.toolCalculator) !== 'false',
   toolAskUser: read(KEYS.toolAskUser) !== 'false',
   toolLocation: read(KEYS.toolLocation) !== 'false',
+  toolWebSearch: read(KEYS.toolWebSearch) !== 'false',
   fontScale: initialFontScale(),
   density: initialDensity(),
   topBlur: initialTopBlur(),
@@ -754,4 +786,31 @@ export const setMemoryPrompt = (key: 'extract' | 'consolidate' | 'update', value
   write(map[key], value)
   const memoryPrompts = { ...useSettings.getState().memoryPrompts, [key]: value }
   useSettings.setState({ memoryPrompts })
+}
+
+export const setSearchSettings = (patch: {
+  provider?: Settings['searchProvider']
+  deepseekKey?: string | null
+  deepseekCount?: number
+  deepseekContent?: boolean
+}) => {
+  const next: Partial<Settings> = {}
+  if (patch.provider !== undefined) {
+    write(KEYS.searchProvider, patch.provider)
+    next.searchProvider = patch.provider
+  }
+  if (patch.deepseekKey !== undefined) {
+    write(KEYS.deepseekSearchKey, patch.deepseekKey)
+    next.deepseekSearchKey = patch.deepseekKey
+  }
+  if (patch.deepseekCount !== undefined) {
+    const value = Math.min(50, Math.max(1, Math.round(patch.deepseekCount)))
+    write(KEYS.deepseekSearchCount, String(value))
+    next.deepseekSearchCount = value
+  }
+  if (patch.deepseekContent !== undefined) {
+    write(KEYS.deepseekSearchContent, String(patch.deepseekContent))
+    next.deepseekSearchContent = patch.deepseekContent
+  }
+  useSettings.setState(next)
 }
