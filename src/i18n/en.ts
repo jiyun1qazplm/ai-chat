@@ -397,4 +397,22 @@ export const en = {
   memoryPromptReset: 'Reset to default',
   memoryPromptSaved: 'Prompt saved',
   memoryPromptResetDone: 'Default prompt restored',
+  searchProviderTitle: 'Web search source',
+  searchProviderTavily: 'Tavily',
+  searchProviderDeepseek: 'DeepSeek search',
+  searchProviderNone: 'No external search',
+  searchProviderDescription:
+    'Independent of the AI provider: every mode (DeepSeek / OpenAI / Gemini / Claude) can use the same web search',
+  deepseekSearchKey: 'DeepSeek search key',
+  deepseekSearchKeyHint: 'Leave empty to reuse the DeepSeek API key',
+  deepseekSearchKeyDescription:
+    'Shares the same key as the DeepSeek chat API; billed at about $0.75 per 1000 searches',
+  deepseekSearchCount: 'Results per search',
+  deepseekSearchContent: 'Fetch page content',
+  deepseekSearchContentHint: 'Returns full page text; more complete but costs more tokens',
+  deepseekSearchNoKey: 'Enter a DeepSeek API key',
+  deepseekSearchInvalid: 'Invalid key or search unavailable',
+  searchTest: 'Test search',
+  searchTesting: 'Testing...',
+  searchTestOk: 'Search works',
 } satisfies Record<keyof typeof zh, string>
