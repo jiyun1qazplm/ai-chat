@@ -86,9 +86,12 @@ export const localTitle = (content: string): string => {
 export const generateTitle = async (
   question: string,
   answer: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  /** 本次对话实际使用的模型；缺省用设置里的默认模型 */
+  modelOverride?: string
 ): Promise<string> => {
   const settings = useSettings.getState()
+  const model = modelOverride?.trim()
   const input = `用户：${question.slice(0, 500)}\n\n助手：${answer.slice(0, 800)}`
   const messages = [{ role: 'user' as const, content: input }]
 
@@ -100,12 +103,12 @@ export const generateTitle = async (
           streamOpenAIMessage({
             baseUrl: settings.openaiBaseUrl,
             apiKey: settings.openaiApiKey ?? '',
-            model: settings.openaiModel,
+            model: model || settings.openaiModel,
             system: TITLE_SYSTEM,
             messages,
             images: new Map(),
             reasoningParam: buildReasoningParam(
-              settings.openaiModel,
+              model || settings.openaiModel,
               false,
               settings.reasoningMode,
               settings.reasoningOnMode
@@ -119,7 +122,7 @@ export const generateTitle = async (
           streamGeminiMessage({
             baseUrl: settings.geminiBaseUrl || DEFAULT_GEMINI_BASE_URL,
             apiKey: settings.geminiApiKey ?? '',
-            model: settings.geminiModel,
+            model: model || settings.geminiModel,
             system: TITLE_SYSTEM,
             messages,
             images: new Map(),
@@ -134,7 +137,7 @@ export const generateTitle = async (
           streamClaudeMessage({
             baseUrl: settings.claudeBaseUrl || DEFAULT_CLAUDE_BASE_URL,
             apiKey: settings.claudeApiKey ?? '',
-            model: settings.claudeModel,
+            model: model || settings.claudeModel,
             system: TITLE_SYSTEM,
             messages,
             images: new Map(),
@@ -148,7 +151,7 @@ export const generateTitle = async (
           streamOfficialWithTools(
             settings.apiKey ?? '',
             {
-              model: 'deepseek-flash',
+              model: (model || 'deepseek-flash') as 'deepseek-flash' | 'deepseek-v4-pro',
               system: TITLE_SYSTEM,
               messages,
               thinking: { type: 'disabled' },
@@ -163,6 +166,7 @@ export const generateTitle = async (
     }
     return cleanTitle(raw)
   } catch {
+    // 失败时由调用方回退到本地截取，不打扰用户
     return ''
   }
 }
