@@ -6,7 +6,7 @@ import { runOpenAIAgent, toMessageStreamEvents } from '../api/agent.js'
 import { DEFAULT_CLAUDE_BASE_URL, streamClaudeMessage } from '../api/claude.js'
 import { DEFAULT_GEMINI_BASE_URL, streamGeminiMessage } from '../api/gemini.js'
 import { type ImageDataUrls } from '../api/openai.js'
-import { formatSearchResults, searchWithTavily } from '../api/tavily.js'
+import { resolveSearch } from '../api/searchDispatcher.js'
 import type { ChatModel, CreateMessageRequest } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import { cancelUpload, describeUploadError, uploadAttachment, useUploads } from '../attachments.js'
@@ -1261,9 +1261,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         // 本对话选定的模型优先于设置里的默认模型
         const sessionModel = compatible ? getSession(sessionId)?.model : undefined
         // 兼容模式打开搜索开关时走工具调用循环，由模型自主决定是否联网
-        const tavilyKey = settings.tavilyApiKey?.trim()
-        const useSearch =
-          settings.provider === 'openai' && (initial.search ?? false) && Boolean(tavilyKey)
+        // 外部搜索（Tavily / DeepSeek）；任何服务商都能用
+        const externalSearch = resolveSearch()
+        const useSearch = (initial.search ?? false) && externalSearch !== null
         // Gemini 与 Claude 走各自的原生协议
         const native =
           settings.provider === 'gemini'
@@ -1281,7 +1281,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                   runLocalTool(
                     name,
                     input,
-                    { askUser: (question, options) => askQuestion(question, options) },
+                    {
+                      askUser: (question, options) => askQuestion(question, options),
+                      ...(useSearch && externalSearch
+                        ? { search: (q: string, sig: AbortSignal) => externalSearch.run(q, sig) }
+                        : {}),
+                    },
                     controller.signal
                   ),
                 signal: controller.signal,
@@ -1301,7 +1306,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                     runLocalTool(
                       name,
                       input,
-                      { askUser: (question, options) => askQuestion(question, options) },
+                      {
+                        askUser: (question, options) => askQuestion(question, options),
+                        ...(useSearch && externalSearch
+                          ? { search: (q: string, sig: AbortSignal) => externalSearch.run(q, sig) }
+                          : {}),
+                      },
                       controller.signal
                     ),
                   signal: controller.signal,
@@ -1324,22 +1334,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                   system: composeSystem(prepared.systemPrompt),
                   messages,
                   images: await collectImages(prepared, controller.signal),
-                  // 只有开了搜索且配了 Key 才提供联网工具
-                  search: useSearch
-                    ? async (query, searchSignal) => {
-                        const { results, answer } = await searchWithTavily(
-                          tavilyKey ?? '',
-                          query,
-                          searchSignal,
-                          {
-                            maxResults: settings.tavilyMaxResults,
-                            searchDepth: settings.tavilySearchDepth,
-                            includeAnswer: settings.tavilyIncludeAnswer,
-                          }
-                        )
-                        return { results, text: formatSearchResults(query, results, answer) }
-                      }
-                    : undefined,
+                  // 开了搜索且配置了外部搜索时才提供联网工具
+                  search:
+                    useSearch && externalSearch
+                      ? (query, searchSignal) => externalSearch.run(query, searchSignal)
+                      : undefined,
                   // 本地工具：时间、计算器、询问用户、位置
                   localTools: {
                     askUser: (question, options) => askQuestion(question, options),
@@ -1363,7 +1362,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                   runLocalTool(
                     name,
                     input,
-                    { askUser: (question, options) => askQuestion(question, options) },
+                    {
+                      askUser: (question, options) => askQuestion(question, options),
+                      ...(useSearch && externalSearch
+                        ? { search: (q: string, sig: AbortSignal) => externalSearch.run(q, sig) }
+                        : {}),
+                    },
                     controller.signal
                   ),
                 controller.signal
