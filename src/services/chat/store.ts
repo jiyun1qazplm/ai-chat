@@ -24,6 +24,7 @@ import {
   prepareDraftMessage,
 } from './drafts.js'
 import { createLatestReminder } from './latestReminder.js'
+import { generateTitle, localTitle } from './title.js'
 import {
   memoryPrompt,
   useMemory,
@@ -1186,12 +1187,6 @@ const collectImages = async (request: Request, signal: AbortSignal): Promise<Ima
   return images
 }
 
-/** 会话标题：取提问的第一行，最多 24 个字符 */
-const localTitle = (content: string): string => {
-  const line = content.trim().split('\n')[0]?.trim() ?? ''
-  return [...line].slice(0, 24).join('')
-}
-
 /** 兼容模式没有 Files API，只有图片能以 data URL 内联；带其他附件时说明清楚再失败 */
 /**
  * 兼容模式只支持图片附件。
@@ -1355,7 +1350,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                   thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
                   safety_check: SAFETY_CHECK,
                   tools: serverTools(initial.search ?? false),
-                  ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
                 },
                 // 本地工具：时间、计算器、询问用户、位置
                 (name: string, input: Record<string, unknown>) =>
@@ -1375,18 +1369,6 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const blockIndexes = new Map<number, number>()
         for await (const event of events) {
           receivedContent ||= event.type === 'content_block_start'
-          if (
-            event.type === 'message_delta' &&
-            (event.delta.stop_reason === 'end_turn' || event.delta.stop_reason === 'max_tokens') &&
-            event.delta.title?.trim() &&
-            titleRequests.has(controller) &&
-            !controller.signal.aborted &&
-            !get().importingHistory
-          ) {
-            const title = event.delta.title.trim()
-            updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
-            titleRequests.delete(controller)
-          }
           reply = applyEvent(reply, event, Date.now(), blockIndexes)
           if (document.visibilityState === 'hidden') {
             flush()
@@ -1402,13 +1384,27 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             finishMemoryTurn(result !== null || useMemory.getState().items.length === 0)
           })
         }
-        // 兼容接口没有标题生成能力，用提问的前半句作为会话标题
-        if (compatible && titleRequests.has(controller) && !controller.signal.aborted) {
-          const title = localTitle(prepared.question.content)
-          if (title) {
-            updateSession(sessionId, (current) => (current.title ? current : { ...current, title }))
-            titleRequests.delete(controller)
-          }
+        /*
+         * 首轮对话结束后让模型取标题；只在会话还没有标题时执行一次。
+         * 生成失败时回退到提问的第一句，保证列表里不会是「新对话」。
+         */
+        if (titleRequests.has(controller) && !controller.signal.aborted) {
+          titleRequests.delete(controller)
+          const questionText = prepared.question.content
+          const answerText = getReplyText(reply)
+          void generateTitle(questionText, answerText, controller.signal).then((generated) => {
+            // 用户在生成期间手动改过标题就不覆盖
+            const current = getSession(sessionId)?.title
+            if (current) {
+              return
+            }
+            const title = generated || localTitle(questionText)
+            if (!title) {
+              return
+            }
+            updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
+            persist(sessionId)
+          })
         }
         break
       } catch (error) {
