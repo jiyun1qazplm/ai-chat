@@ -444,9 +444,16 @@ export const toGeminiFunctionDeclarations = () =>
   }))
 
 /** Anthropic / Claude 的工具格式 */
-export const toClaudeTools = () =>
-  getEnabledToolDefs().map((tool) => ({
-    name: tool.function.name,
-    description: tool.function.description,
-    input_schema: tool.function.parameters,
-  }))
+/**
+ * 转成 Anthropic 风格的工具声明。
+ * exclude 里的名字会被跳过：联网搜索由 agent 另行声明，
+ * 这里再出现一次会导致同名工具重复，接口直接报 400。
+ */
+export const toClaudeTools = (exclude: string[] = []) =>
+  getEnabledToolDefs()
+    .filter((tool) => !exclude.includes(tool.function.name))
+    .map((tool) => ({
+      name: tool.function.name,
+      description: tool.function.description,
+      input_schema: tool.function.parameters,
+    }))
