@@ -213,7 +213,25 @@ export async function* runOpenAIAgent({
   }
 
   // 搜索工具与本地工具同时声明，由模型自行决定调用哪个
-  const tools = [...(search ? SEARCH_TOOLS : []), ...(localTools ? getEnabledToolDefs() : [])]
+  /*
+   * 去重：联网搜索工具既可能来自 SEARCH_TOOLS，也可能出现在本地工具里，
+   * 同名工具会让 OpenAI 兼容接口返回 400，必须先按名字合并。
+   */
+  const byName = new Map<string, unknown>()
+  for (const tool of [
+    ...(search ? SEARCH_TOOLS : []),
+    ...(localTools ? getEnabledToolDefs() : []),
+  ]) {
+    const name = (tool as { function: { name: string } }).function.name
+    // 没有搜索运行器时不暴露 web_search，否则模型调用会无人处理
+    if (name === 'web_search' && !search) {
+      continue
+    }
+    if (!byName.has(name)) {
+      byName.set(name, tool)
+    }
+  }
+  const tools = [...byName.values()]
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
     const result = yield* drain(
@@ -263,6 +281,14 @@ export async function* runOpenAIAgent({
           role: 'tool',
           tool_call_id: call.id,
           content: `不支持的工具：${call.name}`,
+        })
+        continue
+      }
+      if (!search) {
+        history.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: '当前没有配置联网搜索，无法检索。',
         })
         continue
       }
