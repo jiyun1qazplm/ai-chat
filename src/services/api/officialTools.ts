@@ -20,7 +20,11 @@ export async function* streamOfficialWithTools(
   signal: AbortSignal
 ): AsyncGenerator<MessageStreamEvent> {
   const messages: MessageParam[] = [...body.messages]
-  const tools = runTool ? [...body.tools, ...toClaudeTools()] : body.tools
+  /*
+   * 本地工具里可能也声明了 web_search，与 DeepSeek 服务端搜索同名；
+   * 同名工具会让接口拒绝请求，所以按名字去重。
+   */
+  const tools = runTool ? [...body.tools, ...toClaudeTools(['web_search'])] : body.tools
 
   for (let round = 0; ; round += 1) {
     const calls: { id: string; name: string; input: unknown }[] = []
